@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emploi du Temps — Verdi</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --border: #1e2230;
+    --accent1: #f5c842;
+    --accent2: #3b82f6;
+    --accent3: #22c55e;
+    --accent4: #f97316;
+    --accent5: #a855f7;
+    --accent6: #ec4899;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --work: #1e3a5f;
+    --sleep: #1a1f2e;
+    --break: #1e3320;
+    --learn: #2d1f3d;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(245,200,66,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 48px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 24px;
+  }
+
+  .title-main {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 96px);
+    color: var(--accent1);
+    letter-spacing: 4px;
+    line-height: 1;
+  }
+
+  .title-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+  }
+
+  .grid-container {
+    display: grid;
+    grid-template-columns: 70px repeat(7, 1fr);
+    gap: 2px;
+    background: var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,0,0,0.5);
+  }
+
+  .day-header {
+    background: var(--surface);
+    padding: 14px 8px;
+    text-align: center;
+  }
+
+  .day-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+
+  .day-type {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .day-header.weekend .day-name { color: var(--accent1); }
+  .time-header { background: var(--surface); padding: 14px 4px; text-align: center; }
+
+  .time-col {
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    padding-top: 2px;
+  }
+
+  .time-tick {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 8px;
+    letter-spacing: 0.5px;
+  }
+
+  .day-col {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .block {
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s ease, filter 0.15s ease;
+    cursor: default;
+  }
+
+  .block:hover {
+    transform: scale(1.01);
+    filter: brightness(1.15);
+    z-index: 10;
+  }
+
+  .block::after {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+  }
+
+  .block-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+
+  .block-detail {
+    font-size: 10px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 3px;
+    line-height: 1.3;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .block-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: rgba(255,255,255,0.35);
+    margin-top: 4px;
+  }
+
+  /* Block types */
+  .b-sleep { background: #0d1117; border: 1px solid #1a2030; }
+  .b-sleep::after { background: #334155; }
+  .b-sleep .block-label { color: #475569; }
+
+  .b-work { background: #0f1f35; border: 1px solid #1e3a5f; }
+  .b-work::after { background: var(--accent2); }
+  .b-work .block-label { color: #60a5fa; }
+
+  .b-break { background: #0f2318; border: 1px solid #1e3320; }
+  .b-break::after { background: var(--accent3); }
+  .b-break .block-label { color: #4ade80; }
+
+  .b-symfony { background: #1a0f2e; border: 1px solid #2d1f3d; }
+  .b-symfony::after { background: var(--accent5); }
+  .b-symfony .block-label { color: #c084fc; }
+
+  .b-english { background: #1f1005; border: 1px solid #3d2010; }
+  .b-english::after { background: var(--accent4); }
+  .b-english .block-label { color: #fb923c; }
+
+  .b-docker { background: #0f1f35; border: 1px solid #1e3a5f; }
+  .b-docker::after { background: #06b6d4; }
+  .b-docker .block-label { color: #22d3ee; }
+
+  .b-devops { background: #1f1015; border: 1px solid #3d1f30; }
+  .b-devops::after { background: var(--accent6); }
+  .b-devops .block-label { color: #f472b6; }
+
+  .b-git { background: #1a150a; border: 1px solid #3d2f15; }
+  .b-git::after { background: #f97316; }
+  .b-git .block-label { color: #fb923c; }
+
+  .b-sport { background: #111a0f; border: 1px solid #1e3318; }
+  .b-sport::after { background: #84cc16; }
+  .b-sport .block-label { color: #a3e635; }
+
+  .b-meal { background: #0f0f0f; border: 1px solid #1f1f1f; }
+  .b-meal::after { background: #a3a3a3; }
+  .b-meal .block-label { color: #a3a3a3; }
+
+  .b-review { background: #1a1505; border: 1px solid #352a10; }
+  .b-review::after { background: var(--accent1); }
+  .b-review .block-label { color: var(--accent1); }
+
+  .b-free { background: #0f0f12; border: 1px solid #1a1a20; }
+  .b-free::after { background: #475569; }
+  .b-free .block-label { color: #64748b; }
+
+  .b-symfony { background: #0d1f2d; border: 1px solid #0e3d5c; }
+  .b-symfony::after { background: #38bdf8; }
+  .b-symfony .block-label { color: #7dd3fc; }
+
+  .b-taxi { background: #1a1500; border: 1px solid #3d3000; }
+  .b-taxi::after { background: #fbbf24; }
+  .b-taxi .block-label { color: #fcd34d; }
+
+  /* Row heights based on duration */
+  .h1 { min-height: 40px; }  /* 30min */
+  .h2 { min-height: 56px; }  /* 1h */
+  .h3 { min-height: 80px; }  /* 1.5h */
+  .h4 { min-height: 104px; } /* 2h */
+  .h5 { min-height: 128px; } /* 2.5h */
+  .h6 { min-height: 152px; } /* 3h */
+  .h8 { min-height: 200px; } /* 4h */
+  .h10 { min-height: 248px; } /* 5h */
+  .h16 { min-height: 392px; } /* 8h */
+
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-top: 40px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.s1::before { background: var(--accent5); }
+  .stat-card.s2::before { background: #06b6d4; }
+  .stat-card.s3::before { background: var(--accent6); }
+  .stat-card.s4::before { background: var(--accent4); }
+  .stat-card.s5::before { background: var(--accent3); }
+
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 2px;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .footnote {
+    margin-top: 32px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    line-height: 2;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+  }
+
+  .footnote span { color: var(--accent1); }
+
+  @media (max-width: 768px) {
+    .grid-container { grid-template-columns: 50px repeat(7, 1fr); font-size: 10px; }
+    .block-detail { display: none; }
+    .block-time { display: none; }
+    .block { padding: 5px 6px; }
+    .block-label { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="title-main">PLANNING</div>
+    <div class="title-sub">Emploi du temps · Semaine complète · Verdi</div>
+  </div>
+</header>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#60a5fa"></div>Travail</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div>Pause / Repas</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div>Symfony</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#22d3ee"></div>Docker</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div>DevOps</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fb923c"></div>Git / GitHub / GitLab</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#fcd34d"></div>Prépa / Taxi</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Anglais</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#475569"></div>Sommeil</div>
+</div>
+
+<div class="grid-container">
+
+  <!-- Headers -->
+  <div class="time-header"></div>
+  <div class="day-header"><div class="day-name">LUN</div><div class="day-type">Semaine</div></div>
+  <div class="day-header"><div class="day-name">MAR</div><div class="day-type">Semaine</div></div>
+  <div class="day-header"><div class="day-name">MER</div><div class="day-type">Semaine</div></div>
+  <div class="day-header"><div class="day-name">JEU</div><div class="day-type">Semaine</div></div>
+  <div class="day-header"><div class="day-name">VEN</div><div class="day-type">Semaine</div></div>
+  <div class="day-header weekend"><div class="day-name">SAM</div><div class="day-type">Weekend</div></div>
+  <div class="day-header weekend"><div class="day-name">DIM</div><div class="day-type">Weekend</div></div>
+
+  <!-- TIME COL + DAY COLUMNS -->
+  <div class="time-col">
+    <div class="time-tick" style="margin-top:4px;height:200px;display:flex;align-items:flex-start;padding-top:4px">22h</div>
+    <div class="time-tick" style="height:56px;display:flex;align-items:flex-start">00h</div>
+    <div class="time-tick" style="height:200px;display:flex;align-items:flex-start">06h</div>
+    <div class="time-tick" style="height:56px;display:flex;align-items:flex-start">07h</div>
+    <div class="time-tick" style="height:152px;display:flex;align-items:flex-start">09h</div>
+    <div class="time-tick" style="height:80px;display:flex;align-items:flex-start">12h</div>
+    <div class="time-tick" style="height:104px;display:flex;align-items:flex-start">14h30</div>
+    <div class="time-tick" style="height:56px;display:flex;align-items:flex-start">17h</div>
+    <div class="time-tick" style="height:56px;display:flex;align-items:flex-start">18h</div>
+    <div class="time-tick" style="height:104px;display:flex;align-items:flex-start">19h</div>
+    <div class="time-tick" style="height:56px;display:flex;align-items:flex-start">21h</div>
+    <div class="time-tick" style="display:flex;align-items:flex-start">22h</div>
+  </div>
+
+  <!-- LUNDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">22h → 06h · 8h</div></div>
+    <div class="block b-taxi h3"><div class="block-label">🚖 Prépa + Taxi</div><div class="block-detail">Réveil, déjeuner, trajet</div><div class="block-time">06h → 07h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-detail">Matin intensif</div><div class="block-time">07h30 → 10h30</div></div>
+    <div class="block b-break h2"><div class="block-label">☕ Pause</div><div class="block-detail">Repos + café</div><div class="block-time">10h30 → 11h30</div></div>
+    <div class="block b-work h4"><div class="block-label">💼 Travail</div><div class="block-detail">Avant-midi</div><div class="block-time">11h30 → 13h30</div></div>
+    <div class="block b-break h2"><div class="block-label">🍽 Déjeuner</div><div class="block-detail">Repas sur place</div><div class="block-time">13h30 → 14h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-detail">Après-midi</div><div class="block-time">14h30 → 17h30</div></div>
+    <div class="block b-symfony h4"><div class="block-label">🎯 Symfony</div><div class="block-detail">Controllers, Routes</div><div class="block-time">18h → 20h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Révision</div><div class="block-detail">Notes du jour</div><div class="block-time">20h → 21h</div></div>
+    <div class="block b-free h2"><div class="block-label">🌙 Détente</div><div class="block-detail">Repos, famille</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- MARDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">22h → 06h · 8h</div></div>
+    <div class="block b-taxi h3"><div class="block-label">🚖 Prépa + Taxi</div><div class="block-detail">Réveil, petit-déj, trajet</div><div class="block-time">06h → 07h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-detail">Matin intensif</div><div class="block-time">07h30 → 10h30</div></div>
+    <div class="block b-break h2"><div class="block-label">☕ Pause</div><div class="block-detail">Repos + café</div><div class="block-time">10h30 → 11h30</div></div>
+    <div class="block b-work h4"><div class="block-label">💼 Travail</div><div class="block-detail">Avant-midi</div><div class="block-time">11h30 → 13h30</div></div>
+    <div class="block b-break h2"><div class="block-label">🍽 Déjeuner</div><div class="block-time">13h30 → 14h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-detail">Après-midi</div><div class="block-time">14h30 → 17h30</div></div>
+    <div class="block b-docker h4"><div class="block-label">🐳 Docker</div><div class="block-detail">Containers, images</div><div class="block-time">18h → 20h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Révision</div><div class="block-detail">Notes du jour</div><div class="block-time">20h → 21h</div></div>
+    <div class="block b-free h2"><div class="block-label">🌙 Détente</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- MERCREDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">22h → 06h · 8h</div></div>
+    <div class="block b-taxi h3"><div class="block-label">🚖 Prépa + Taxi</div><div class="block-detail">Réveil, petit-déj, trajet</div><div class="block-time">06h → 07h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-detail">Matin intensif</div><div class="block-time">07h30 → 10h30</div></div>
+    <div class="block b-break h2"><div class="block-label">☕ Pause</div><div class="block-time">10h30 → 11h30</div></div>
+    <div class="block b-work h4"><div class="block-label">💼 Travail</div><div class="block-time">11h30 → 13h30</div></div>
+    <div class="block b-break h2"><div class="block-label">🍽 Déjeuner</div><div class="block-time">13h30 → 14h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-time">14h30 → 17h30</div></div>
+    <div class="block b-git h4"><div class="block-label">🔀 GitHub/GitLab</div><div class="block-detail">Branches, CI/CD</div><div class="block-time">18h → 20h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Révision</div><div class="block-time">20h → 21h</div></div>
+    <div class="block b-free h2"><div class="block-label">🌙 Détente</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- JEUDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">22h → 06h · 8h</div></div>
+    <div class="block b-taxi h3"><div class="block-label">🚖 Prépa + Taxi</div><div class="block-detail">Réveil, petit-déj, trajet</div><div class="block-time">06h → 07h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-time">07h30 → 10h30</div></div>
+    <div class="block b-break h2"><div class="block-label">☕ Pause</div><div class="block-time">10h30 → 11h30</div></div>
+    <div class="block b-work h4"><div class="block-label">💼 Travail</div><div class="block-time">11h30 → 13h30</div></div>
+    <div class="block b-break h2"><div class="block-label">🍽 Déjeuner</div><div class="block-time">13h30 → 14h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-time">14h30 → 17h30</div></div>
+    <div class="block b-devops h4"><div class="block-label">⚙️ DevOps</div><div class="block-detail">Pipelines, déploiement</div><div class="block-time">18h → 20h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Révision</div><div class="block-time">20h → 21h</div></div>
+    <div class="block b-free h2"><div class="block-label">🌙 Détente</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- VENDREDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">22h → 06h · 8h</div></div>
+    <div class="block b-taxi h3"><div class="block-label">🚖 Prépa + Taxi</div><div class="block-detail">Réveil, petit-déj, trajet</div><div class="block-time">06h → 07h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-time">07h30 → 10h30</div></div>
+    <div class="block b-break h2"><div class="block-label">☕ Pause</div><div class="block-time">10h30 → 11h30</div></div>
+    <div class="block b-work h4"><div class="block-label">💼 Travail</div><div class="block-time">11h30 → 13h30</div></div>
+    <div class="block b-break h2"><div class="block-label">🍽 Déjeuner</div><div class="block-time">13h30 → 14h30</div></div>
+    <div class="block b-work h6"><div class="block-label">💼 Travail</div><div class="block-time">14h30 → 17h30</div></div>
+    <div class="block b-symfony h4"><div class="block-label">🎯 Symfony</div><div class="block-detail">Projet pratique</div><div class="block-time">18h → 20h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Bilan semaine</div><div class="block-detail">Progrès + objectifs</div><div class="block-time">20h → 21h</div></div>
+    <div class="block b-free h2"><div class="block-label">🌙 Détente</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- SAMEDI -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">23h → 07h · 8h</div></div>
+    <div class="block b-sport h2"><div class="block-label">🏃 Sport</div><div class="block-detail">Marche / footing</div><div class="block-time">07h → 08h30</div></div>
+    <div class="block b-meal h1"><div class="block-label">🍳 Petit-déj</div><div class="block-time">08h30 → 09h</div></div>
+    <div class="block b-symfony h6"><div class="block-label">🎯 Symfony</div><div class="block-detail">Doctrine, Services, Forms</div><div class="block-time">09h → 12h</div></div>
+    <div class="block b-meal h2"><div class="block-label">🍽 Repas + repos</div><div class="block-time">12h → 13h30</div></div>
+    <div class="block b-docker h4"><div class="block-label">🐳 Docker</div><div class="block-detail">Compose, volumes, réseaux</div><div class="block-time">13h30 → 15h30</div></div>
+    <div class="block b-git h4"><div class="block-label">🔀 Git avancé</div><div class="block-detail">GitLab CI, pipelines</div><div class="block-time">15h30 → 17h30</div></div>
+    <div class="block b-english h2"><div class="block-label">🇬🇧 Anglais</div><div class="block-detail">Film / série EN</div><div class="block-time">17h30 → 18h30</div></div>
+    <div class="block b-free h4"><div class="block-label">🎉 Loisirs</div><div class="block-detail">Famille, sorties</div><div class="block-time">18h30 → 21h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Révision</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+  <!-- DIMANCHE -->
+  <div class="day-col">
+    <div class="block b-sleep h10"><div class="block-label">Sommeil</div><div class="block-time">23h → 07h · 8h</div></div>
+    <div class="block b-meal h2"><div class="block-label">🌅 Matin calme</div><div class="block-detail">Petit-déjeuner, promenade</div><div class="block-time">07h → 08h30</div></div>
+    <div class="block b-devops h6"><div class="block-label">⚙️ DevOps</div><div class="block-detail">Ansible, Terraform, CI/CD</div><div class="block-time">08h30 → 11h30</div></div>
+    <div class="block b-meal h2"><div class="block-label">🍽 Repas famille</div><div class="block-time">11h30 → 13h</div></div>
+    <div class="block b-symfony h4"><div class="block-label">🎯 Symfony</div><div class="block-detail">Sécurité, Tests, Events</div><div class="block-time">13h → 15h</div></div>
+    <div class="block b-english h2"><div class="block-label">🇬🇧 Anglais</div><div class="block-detail">Writing + speaking</div><div class="block-time">15h → 16h</div></div>
+    <div class="block b-review h2"><div class="block-label">📝 Planif semaine</div><div class="block-detail">Préparer objectifs lundi</div><div class="block-time">16h → 17h</div></div>
+    <div class="block b-free h8"><div class="block-label">🌿 Repos total</div><div class="block-detail">Famille, recharge mentale</div><div class="block-time">17h → 21h</div></div>
+    <div class="block b-review h2"><div class="block-label">📚 Lecture</div><div class="block-time">21h → 22h</div></div>
+  </div>
+
+</div>
+
+<div class="stats-bar">
+  <div class="stat-card s1">
+    <div class="stat-num" style="color:#7dd3fc">10h</div>
+    <div class="stat-label">Symfony / semaine</div>
+  </div>
+  <div class="stat-card s2">
+    <div class="stat-num" style="color:#22d3ee">6h</div>
+    <div class="stat-label">Docker / semaine</div>
+  </div>
+  <div class="stat-card s3">
+    <div class="stat-num" style="color:#f472b6">6h</div>
+    <div class="stat-label">DevOps / semaine</div>
+  </div>
+  <div class="stat-card s4">
+    <div class="stat-num" style="color:#fb923c">6h</div>
+    <div class="stat-label">Git/GitHub/GitLab</div>
+  </div>
+  <div class="stat-card s5">
+    <div class="stat-num" style="color:#4ade80">4h</div>
+    <div class="stat-label">Anglais / semaine</div>
+  </div>
+</div>
+
+<div class="footnote">
+  <span>RÈGLES D'OR :</span><br>
+  · Préparation + taxi en semaine : <span>06h → 07h30</span> (réveil, petit-déjeuner, trajet)<br>
+  · Travail : <span>07h30 → 16h00</span> (officiel) · souvent jusqu'à <span>17h30</span> en pratique<br>
+  · Apprentissage en semaine = 2h/soir (18h–20h) → <span>une matière par jour, rotation fixe</span><br>
+  · Rotation hebdomadaire : <span>Lun → Symfony</span> · <span>Mar → Docker</span> · <span>Mer → Git</span> · <span>Jeu → DevOps</span> · <span>Ven → Symfony (projet)</span><br>
+  · Week-end = <span>sessions longues Symfony + consolidation</span> · Dimanche après-midi = repos obligatoire<br>
+  · Anglais = <span>week-end + soirées ponctuelles</span> (film EN, docs techniques, Duolingo)
+</div>
+
+<style>
+  /* ── CURRICULUM TABLES ── */
+  .curriculum-section {
+    margin-top: 64px;
+  }
+
+  .curriculum-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    color: var(--accent1);
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+
+  .curriculum-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+    gap: 24px;
+    margin-bottom: 40px;
+  }
+
+  .module-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .module-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .module-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+
+  .module-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 20px;
+    opacity: 0.85;
+  }
+
+  .cur-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .cur-table thead tr {
+    background: rgba(255,255,255,0.03);
+  }
+
+  .cur-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cur-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(30,34,48,0.6);
+    vertical-align: middle;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .cur-table tr:last-child td { border-bottom: none; }
+
+  .cur-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .phase-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .ph-fondation  { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .ph-maitrise   { background: rgba(168,85,247,0.15); color: #c084fc; }
+  .ph-avance     { background: rgba(236,72,153,0.15); color: #f472b6; }
+  .ph-projet     { background: rgba(245,200,66,0.15); color: #fcd34d; }
+
+  .rev-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    white-space: nowrap;
+    display: inline-block;
+  }
+
+  .rev-flashcard { background: rgba(34,197,94,0.12); color: #4ade80; }
+  .rev-pratique  { background: rgba(249,115,22,0.12); color: #fb923c; }
+  .rev-projet    { background: rgba(56,189,248,0.12); color: #7dd3fc; }
+  .rev-lecture   { background: rgba(245,200,66,0.12); color: #fcd34d; }
+  .rev-kata      { background: rgba(236,72,153,0.12); color: #f9a8d4; }
+
+  .done-col {
+    text-align: center;
+    width: 28px;
+  }
+
+  .checkbox {
+    width: 16px; height: 16px;
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    display: inline-block;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.15s;
+  }
+
+  /* color accents per module */
+  .symfony-accent   .module-header { border-left: 4px solid #a855f7; }
+  .docker-accent  .module-header { border-left: 4px solid #22d3ee; }
+  .git-accent     .module-header { border-left: 4px solid #fb923c; }
+  .devops-accent  .module-header { border-left: 4px solid #f472b6; }
+
+  .symfony-accent   .module-title { color: #c084fc; }
+  .docker-accent  .module-title { color: #22d3ee; }
+  .git-accent     .module-title { color: #fb923c; }
+  .devops-accent  .module-title { color: #f472b6; }
+
+  .symfony-badge   { background: rgba(168,85,247,0.12); color: #c084fc; }
+  .docker-badge  { background: rgba(34,211,238,0.12); color: #22d3ee; }
+  .git-badge     { background: rgba(249,115,22,0.12); color: #fb923c; }
+  .devops-badge  { background: rgba(236,72,153,0.12); color: #f472b6; }
+
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 40px 0;
+  }
+
+  .revision-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 28px;
+    margin-top: 32px;
+  }
+
+  .revision-box-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--accent1);
+    margin-bottom: 16px;
+  }
+
+  .rev-guide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .rev-guide-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  .rev-guide-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .rev-guide-desc {
+    font-size: 12px;
+    color: rgba(226,232,240,0.6);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 768px) {
+    .module-grid { grid-template-columns: 1fr; }
+    .cur-table td, .cur-table th { padding: 8px 10px; font-size: 11px; }
+  }
+
+  /* ── PROGRESS TRACKING ── */
+  .progress-bar-wrap {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    margin: 8px 20px 0;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+  .progress-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    padding: 4px 20px 12px;
+    letter-spacing: 1px;
+  }
+
+  .done-col { text-align: center; width: 36px; }
+
+  .check-btn {
+    width: 18px; height: 18px;
+    border: 1.5px solid #334155;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    color: transparent;
+    font-size: 12px;
+    padding: 0;
+  }
+  .check-btn:hover { border-color: #64748b; background: rgba(255,255,255,0.05); }
+  .check-btn.checked { background: rgba(34,197,94,0.15); border-color: #22c55e; color: #22c55e; }
+
+  tr.row-done td { opacity: 0.4; text-decoration: line-through; text-decoration-color: rgba(255,255,255,0.2); }
+  tr.row-done .check-btn { opacity: 1; text-decoration: none; }
+  tr.row-done td:first-child { text-decoration: none; }
+</style>
+
+<!-- ══════════════════════════════════════════════ -->
+<!--              CURRICULUM TABLES                 -->
+<!-- ══════════════════════════════════════════════ -->
+<div class="curriculum-section">
+  <div class="curriculum-title">CURRICULUM</div>
+  <div class="curriculum-sub">Points à maîtriser par matière · Phases · Orientation révision</div>
+
+  <!-- ── SYMFONY ── -->
+  <div class="module-grid">
+    <div class="module-card symfony-accent" style="grid-column: 1 / -1;">
+      <div class="module-header">
+        <div class="module-title">🎯 Symfony</div>
+        <span class="module-badge symfony-badge">Lun · Ven · Sam · Dim</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="background:#a855f7" id="pb-symfony"></div></div>
+      <div class="progress-label" id="pl-symfony">0 / 19 complétés</div>
+      <table class="cur-table">
+        <thead>
+          <tr>
+            <th class="done-col">✓</th>
+            <th>Phase</th>
+            <th>Point à maîtriser</th>
+            <th>Détail / Sous-points</th>
+            <th>Révision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Architecture MVC &amp; structure projet</td>
+            <td>src/, config/, templates/, public/, var/ — rôle de chaque dossier, Composer</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Routing</td>
+            <td>Attributs #[Route], méthodes HTTP, paramètres, contraintes, routes nommées</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Controllers &amp; Responses</td>
+            <td>AbstractController, render(), redirectToRoute(), JsonResponse, Request object</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Twig — moteur de templates</td>
+            <td>Variables, filtres, fonctions, héritage (extends/block), includes, macros</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Doctrine ORM — Entités</td>
+            <td>Attributs PHP, types de colonnes, make:entity, migrations (diff/migrate)</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Doctrine — CRUD de base</td>
+            <td>EntityManager, persist(), flush(), find(), findBy(), findOneBy(), remove()</td>
+            <td><span class="rev-tag rev-kata">Kata</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Relations entre entités</td>
+            <td>OneToMany, ManyToOne, ManyToMany, OneToOne — cascade, fetch LAZY/EAGER</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>QueryBuilder &amp; DQL</td>
+            <td>createQueryBuilder(), where(), join(), orderBy(), pagination, repositories custom</td>
+            <td><span class="rev-tag rev-kata">Kata</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Formulaires Symfony</td>
+            <td>FormType, buildForm(), handleRequest(), isSubmitted(), isValid(), EntityType</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Validation</td>
+            <td>Contraintes (NotBlank, Length, Email, UniqueEntity…), groupes de validation</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Services &amp; Injection de dépendances</td>
+            <td>Autowiring, container, services.yaml, interfaces, décorateurs, tags</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Sécurité &amp; Authentification</td>
+            <td>security.yaml, firewalls, UserInterface, make:user, login form, JWT (LexikJWTBundle)</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Voters &amp; Autorisation</td>
+            <td>Roles (ROLE_*), voters custom, denyAccessUnlessGranted(), IsGranted attribute</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Events &amp; Event Subscribers</td>
+            <td>EventDispatcher, KernelEvents, subscribers, listeners, priorité</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>API Platform</td>
+            <td>Resources, opérations, sérialisation, filtres, pagination, normalizers</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Messenger &amp; files d'attente</td>
+            <td>Messages, Handlers, transports (AMQP/Doctrine), retry, async tasks</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Tests</td>
+            <td>PHPUnit, WebTestCase, KernelTestCase, fixtures (Alice/Foundry), mocks</td>
+            <td><span class="rev-tag rev-kata">Kata</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Cache &amp; Performance</td>
+            <td>Cache pools, HTTP cache, Profiler, optimisation Doctrine (problème N+1)</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Projet final intégrateur</td>
+            <td>App complète : Auth JWT + CRUD + API Platform + tests + Dockerisé + déployé</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── DOCKER & GIT ── -->
+  <div class="module-grid">
+
+    <div class="module-card docker-accent">
+      <div class="module-header">
+        <div class="module-title">🐳 Docker</div>
+        <span class="module-badge docker-badge">Mardi · Samedi</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="background:#22d3ee" id="pb-docker"></div></div>
+      <div class="progress-label" id="pl-docker">0 / 7 complétés</div>
+      <table class="cur-table">
+        <thead>
+          <tr>
+            <th class="done-col">✓</th>
+            <th>Phase</th>
+            <th>Point à maîtriser</th>
+            <th>Détail</th>
+            <th>Révision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Concepts de base</td>
+            <td>Image vs container, registry, layers, pull/push/run</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Dockerfile</td>
+            <td>FROM, RUN, COPY, WORKDIR, CMD, ENTRYPOINT, EXPOSE, .dockerignore</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Commandes essentielles</td>
+            <td>build, run, exec, logs, ps, stop, rm, rmi, inspect</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Docker Compose</td>
+            <td>services, volumes, networks, depends_on, env_file, profiles</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Volumes & persistance</td>
+            <td>Named volumes, bind mounts, tmpfs, sauvegarde/restore</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Réseaux Docker</td>
+            <td>bridge, host, none, réseau custom, communication inter-services</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Multi-stage build</td>
+            <td>Optimisation taille image, séparation build/prod, cache layers</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Docker en CI/CD</td>
+            <td>Build dans GitLab CI, push vers registry, scan sécurité (Trivy)</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Stack complète Dockerisée</td>
+            <td>Symfony + PostgreSQL + Nginx — stack complète en Compose</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="module-card git-accent">
+      <div class="module-header">
+        <div class="module-title">🔀 Git / GitLab</div>
+        <span class="module-badge git-badge">Mercredi · Samedi</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="background:#fb923c" id="pb-git"></div></div>
+      <div class="progress-label" id="pl-git">0 / 9 complétés</div>
+      <table class="cur-table">
+        <thead>
+          <tr>
+            <th class="done-col">✓</th>
+            <th>Phase</th>
+            <th>Point à maîtriser</th>
+            <th>Détail</th>
+            <th>Révision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Commandes de base</td>
+            <td>init, clone, add, commit, push, pull, status, log, diff</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Branches</td>
+            <td>branch, checkout, switch, merge (fast-forward, recursive), delete</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Résolution de conflits</td>
+            <td>Marqueurs de conflit, stratégies merge, outil mergetool</td>
+            <td><span class="rev-tag rev-kata">Kata</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Rebase & Cherry-pick</td>
+            <td>rebase -i, squash commits, cherry-pick, rebase vs merge</td>
+            <td><span class="rev-tag rev-kata">Kata</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Git Flow / Trunk-Based</td>
+            <td>Feature branches, release, hotfix, conventions de commit (Conventional Commits)</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>GitLab — MR & Code Review</td>
+            <td>Merge Requests, approbateurs, diff review, commentaires inline</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>GitLab CI/CD — .gitlab-ci.yml</td>
+            <td>stages, jobs, artifacts, cache, rules, needs, environments</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>GitLab Runners</td>
+            <td>Shared vs specific, Docker executor, registration, tags</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Pipeline complet</td>
+            <td>lint → test → build Docker → deploy staging → deploy prod (manuel)</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── DEVOPS ── -->
+  <div class="module-grid">
+    <div class="module-card devops-accent" style="grid-column: 1 / -1;">
+      <div class="module-header">
+        <div class="module-title">⚙️ DevOps</div>
+        <span class="module-badge devops-badge">Jeudi · Dimanche</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="background:#f472b6" id="pb-devops"></div></div>
+      <div class="progress-label" id="pl-devops">0 / 9 complétés</div>
+      <table class="cur-table">
+        <thead>
+          <tr>
+            <th class="done-col">✓</th>
+            <th>Phase</th>
+            <th>Point à maîtriser</th>
+            <th>Détail / Outils</th>
+            <th>Révision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Linux & Shell scripting</td>
+            <td>Commandes essentielles, bash scripts, cron, permissions, logs système</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Principes CI/CD</td>
+            <td>Pipeline, intégration continue, déploiement continu vs livraison continue</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Serveurs & protocoles</td>
+            <td>SSH, Nginx (proxy inverse, HTTPS, load balancing), certificats SSL/Let's Encrypt</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Ansible</td>
+            <td>Inventaire, playbooks, roles, handlers, variables, vault (secrets)</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Terraform</td>
+            <td>Providers, resources, state, variables, modules, plan/apply/destroy</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Monitoring & Observabilité</td>
+            <td>Prometheus + Grafana, alertes, logs centralisés (Loki / ELK stack)</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Kubernetes (initiation)</td>
+            <td>Pod, Deployment, Service, ConfigMap, Ingress — kubectl de base</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Sécurité DevSecOps</td>
+            <td>Scan d'images (Trivy), secrets management (Vault/GitLab secrets), OWASP top 10</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+                        <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Infrastructure as Code complète</td>
+            <td>Terraform provisionne le serveur → Ansible configure → GitLab CI déploie</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── ANGLAIS ── -->
+  <div class="module-grid">
+    <div class="module-card" style="grid-column: 1 / -1; border-color:#3d2010;">
+      <div class="module-header" style="border-left: 4px solid #fb923c;">
+        <div class="module-title" style="color:#fb923c;">🇬🇧 Anglais Technique</div>
+        <span class="module-badge" style="background:rgba(249,115,22,0.12);color:#fb923c;">Samedi · Dimanche</span>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="background:#fb923c" id="pb-english"></div></div>
+      <div class="progress-label" id="pl-english">0 / 30 complétés</div>
+      <table class="cur-table">
+        <thead>
+          <tr>
+            <th class="done-col">✓</th>
+            <th>Phase</th>
+            <th>Thème</th>
+            <th>Expressions / Vocabulaire clé</th>
+            <th>Révision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- PHASE 1 : Vocabulaire dev quotidien -->
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Verbes d'action du développeur</td>
+            <td>to build, to deploy, to refactor, to debug, to push, to merge, to review, to ship, to scaffold, to provision</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Architecture & structure</td>
+            <td>layer, middleware, payload, endpoint, dependency, interface, abstraction, boilerplate, scaffold, overhead</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Contrôle de version (Git)</td>
+            <td>branch, commit, pull request, merge conflict, rebase, cherry-pick, stash, tag, upstream, fork</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Réseau & API</td>
+            <td>request / response, status code, header, token, authentication, rate limiting, timeout, retry, webhook, REST</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Base de données</td>
+            <td>query, schema, migration, seed, index, foreign key, join, transaction, rollback, ORM</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-fondation">Fondation</span></td>
+            <td>Infrastructure & DevOps</td>
+            <td>container, image, volume, pipeline, artifact, environment, stage, runner, registry, cluster</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+
+          <!-- PHASE 2 : Expressions de code review & collaboration -->
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Code review — donner du feedback</td>
+            <td>"This could be refactored as…" · "Consider using…" · "Nit: …" · "LGTM" · "Blocking issue" · "Can you elaborate on…?"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Décrire un bug</td>
+            <td>"It throws an exception when…" · "The expected behavior is…" · "Steps to reproduce:" · "Workaround:" · "Root cause:"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Expliquer son code</td>
+            <td>"This function handles…" · "We rely on X to…" · "The reason we do it this way is…" · "This is a trade-off between…"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Standup & réunion agile</td>
+            <td>"I'm currently working on…" · "Blocked by…" · "Will be done by…" · "I'll pick that up" · "Let's sync on this"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Demander de l'aide</td>
+            <td>"Could you clarify…?" · "I'm not sure how to…" · "Any idea why…?" · "Is this the right approach?" · "Does this make sense?"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Commits & PR en anglais</td>
+            <td>Conventional Commits EN : feat, fix, chore, refactor, docs, test — "feat: add user authentication" · "fix: handle null pointer"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Lire la documentation officielle</td>
+            <td>deprecated, backward-compatible, breaking change, since v.X, experimental, opinionated, convention over configuration</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-maitrise">Maîtrise</span></td>
+            <td>Issues & tickets</td>
+            <td>"Acceptance criteria:" · "Out of scope:" · "Related to #42" · "Closes #…" · "Won't fix" · "In progress" · "Regression"</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+
+          <!-- PHASE 3 : Phrasal verbs & idiomes tech -->
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Phrasal verbs du dev</td>
+            <td>set up, spin up, tear down, roll back, fall back, opt in/out, scale up/down, wire up, plug in, kick off</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Idiomes & expressions courantes</td>
+            <td>"under the hood" · "it's a black box" · "low-hanging fruit" · "tech debt" · "rubber duck debugging" · "yak shaving"</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Patterns & principes (noms EN)</td>
+            <td>DRY, SOLID, KISS, YAGNI, separation of concerns, single responsibility, dependency injection, event-driven</td>
+            <td><span class="rev-tag rev-lecture">Lecture</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Performance & optimisation</td>
+            <td>bottleneck, throughput, latency, cache hit/miss, memory leak, garbage collection, profiling, benchmark, eager/lazy loading</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Sécurité</td>
+            <td>vulnerability, patch, CVE, injection, XSS, CSRF, sanitize, hash, salt, least privilege, attack surface</td>
+            <td><span class="rev-tag rev-flashcard">Flashcard</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Tests</td>
+            <td>unit test, integration test, end-to-end, assertion, mock, stub, fixture, coverage, regression, flaky test</td>
+            <td><span class="rev-tag rev-pratique">Pratique</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-avance">Avancé</span></td>
+            <td>Présenter une solution technique</td>
+            <td>"My approach was to…" · "The trade-off here is…" · "I considered X but opted for Y because…" · "This scales well when…"</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+
+          <!-- PHASE 4 : Production écrite technique -->
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Rédiger un README</td>
+            <td>Getting started, Prerequisites, Installation, Usage, Contributing, License — structure standard d'un README pro</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Rédiger une description de PR</td>
+            <td>"What does this PR do?" · "Why is this change needed?" · "How to test?" · "Screenshots:" · "Breaking changes:"</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Écrire un rapport de bug (issue)</td>
+            <td>Titre clair, environment (OS, version), steps to reproduce, expected vs actual, logs/screenshots, severity</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Commenter son code en EN</td>
+            <td>"// TODO: …" · "// FIXME: …" · "// NOTE: …" · JSDoc / PHPDoc en anglais · expliquer le WHY pas le WHAT</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+          <tr>
+            <td class="done-col"><button class="check-btn" onclick="toggleDone(this)" title="Marquer comme fait">✓</button></td>
+            <td><span class="phase-label ph-projet">Projet</span></td>
+            <td>Stack Overflow — poser une bonne question</td>
+            <td>Minimal reproducible example, context, what I've tried, expected vs actual — rédiger sans fautes une vraie question</td>
+            <td><span class="rev-tag rev-projet">Projet</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── GUIDE DE RÉVISION ── -->
+  <div class="revision-box">
+    <div class="revision-box-title">📌 Guide d'orientation des révisions</div>
+    <div class="rev-guide-grid">
+      <div class="rev-guide-card">
+        <div class="rev-guide-label" style="color:#4ade80">🃏 Flashcard</div>
+        <div class="rev-guide-desc">Pour les définitions, commandes et concepts théoriques. Utilise Anki ou une liste Q/R sur papier. 5–10 min/jour suffisent pour ancrer la mémoire à long terme.</div>
+      </div>
+      <div class="rev-guide-card">
+        <div class="rev-guide-label" style="color:#fb923c">🛠 Pratique</div>
+        <div class="rev-guide-desc">Reproduis le point dans un projet sandbox. Coder soi-même sans copier-coller. C'est la méthode principale pour Symfony (Controllers, Doctrine), Docker Compose et Ansible.</div>
+      </div>
+      <div class="rev-guide-card">
+        <div class="rev-guide-label" style="color:#7dd3fc">🚀 Projet</div>
+        <div class="rev-guide-desc">Intégré dans un projet réel ou simulé. Le point est considéré maîtrisé quand il est utilisé dans un contexte concret : app CRUD, pipeline CI, stack Dockerisée.</div>
+      </div>
+      <div class="rev-guide-card">
+        <div class="rev-guide-label" style="color:#fcd34d">📖 Lecture</div>
+        <div class="rev-guide-desc">Lire la doc officielle ou un article de référence. Prendre des notes synthétiques. Recommandé pour les sujets architecturaux (Git Flow, Kubernetes, DevSecOps).</div>
+      </div>
+      <div class="rev-guide-card">
+        <div class="rev-guide-label" style="color:#f9a8d4">🥋 Kata</div>
+        <div class="rev-guide-desc">Exercices répétés de type drill. Idéal pour Git (conflits, rebase) et les tests. Recommande : learngitbranching.js.org pour Git, exercism.io pour PHP/Symfony.</div>
+      </div>
+      <div class="rev-guide-card" style="border-color: rgba(245,200,66,0.3);">
+        <div class="rev-guide-label" style="color:#fcd34d">✅ Critère de fin</div>
+        <div class="rev-guide-desc">Un point est <strong style="color:var(--text)">terminé</strong> quand tu peux : (1) l'expliquer sans aide, (2) l'implémenter de mémoire, (3) debugger une erreur courante dessus. Passe alors à la phase suivante.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Config modules: id prefix → {barId, labelId, total}
+  const MODULES = [
+    { prefix: 'symfony', bar: 'pb-symfony', lbl: 'pl-symfony', total: 19 },
+    { prefix: 'docker',  bar: 'pb-docker',  lbl: 'pl-docker',  total: 7  },
+    { prefix: 'git',     bar: 'pb-git',     lbl: 'pl-git',     total: 9  },
+    { prefix: 'devops',  bar: 'pb-devops',  lbl: 'pl-devops',  total: 9  },
+    { prefix: 'english', bar: 'pb-english', lbl: 'pl-english', total: 30 },
+  ];
+
+  // Assign data-id to each checkbox based on order within its parent module card
+  function assignIds() {
+    document.querySelectorAll('.module-card').forEach(card => {
+      // Detect module from progress bar id
+      const bar = card.querySelector('.progress-bar-fill');
+      if (!bar) return;
+      const mod = MODULES.find(m => bar.id === m.bar);
+      if (!mod) return;
+      card.querySelectorAll('.check-btn').forEach((btn, i) => {
+        btn.dataset.id = mod.prefix + '-' + i;
+      });
+    });
+  }
+
+  function toggleDone(btn) {
+    const row = btn.closest('tr');
+    const isDone = !btn.classList.contains('checked');
+    btn.classList.toggle('checked', isDone);
+    row.classList.toggle('row-done', isDone);
+    localStorage.setItem('prog-' + btn.dataset.id, isDone ? '1' : '0');
+    updateProgress();
+  }
+
+  function updateProgress() {
+    MODULES.forEach(mod => {
+      const btns = document.querySelectorAll(`[data-id^="${mod.prefix}-"]`);
+      const done = [...btns].filter(b => b.classList.contains('checked')).length;
+      const pct = mod.total > 0 ? Math.round(done / mod.total * 100) : 0;
+      const bar = document.getElementById(mod.bar);
+      const lbl = document.getElementById(mod.lbl);
+      if (bar) bar.style.width = pct + '%';
+      if (lbl) lbl.textContent = `${done} / ${mod.total} complétés · ${pct}%`;
+    });
+  }
+
+  function restoreState() {
+    document.querySelectorAll('.check-btn').forEach(btn => {
+      if (localStorage.getItem('prog-' + btn.dataset.id) === '1') {
+        btn.classList.add('checked');
+        btn.closest('tr').classList.add('row-done');
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    assignIds();
+    restoreState();
+    updateProgress();
+  });
+</script>
+</body>
+</html>
